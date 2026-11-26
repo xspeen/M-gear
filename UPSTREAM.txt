@@ -1,0 +1,1 @@
+Based on commit 3cb06383fd99ffe7686abe1d375de11da7cfad54 of an upstream AGPL-3.0 project.
