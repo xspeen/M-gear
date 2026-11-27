@@ -1,0 +1,15 @@
+{
+  "thresholds": {
+    "status_delta_min": 1,
+    "length_delta_ratio": 0.15,
+    "reflection_min_ratio": 0.6,
+    "timing_delta_ms": 400,
+    "survivor_ratio": 0.34,
+    "variants_per_seed": 6,
+    "timeout_ms": 15000,
+    "baseline_samples": 3
+  },
+  "block_statuses": [403, 406, 419, 429, 503],
+  "bypass_statuses": [],
+  "block_signature": ""
+}
