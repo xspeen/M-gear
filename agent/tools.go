@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/xspeen/m-gear/db"
 	acperm "github.com/Autumn-27/norma/permission"
 	actool "github.com/Autumn-27/norma/tool"
+	"github.com/xspeen/m-gear/db"
 )
 
 // compactIntents distills intents to {id, summary, state, asset_ids, parents,
@@ -1248,9 +1248,23 @@ func (t *ToolSet) nodeDetail() actool.CoreTool {
 // intentItem is one exploration direction of an add_intent batch/single call.
 type intentItem struct {
 	Summary   string            `json:"summary"`
+	Predicted string            `json:"predicted"`
 	AssetIDs  []json.RawMessage `json:"asset_ids"`
 	ParentIDs []json.RawMessage `json:"parent_ids"`
 	Priority  int               `json:"priority"`
+}
+
+// predictedFor is the "what success looks like" half of the hypothesis. The
+// planner may state it explicitly; otherwise it is derived from the direction
+// so every intent still ships a falsifiable claim.
+func predictedFor(it intentItem) string {
+	if p := strings.TrimSpace(it.Predicted); p != "" {
+		return p
+	}
+	if s := strings.TrimSpace(it.Summary); s != "" {
+		return "Success looks like: " + s
+	}
+	return ""
 }
 
 // addOneIntent creates one intent node, links its upstream lineage, and returns the id.
@@ -1303,6 +1317,11 @@ func (t *ToolSet) addOneIntent(it intentItem) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
+	// 3A.2 — every planner-dispatched intent carries a hypothesis row, written
+	// here in the dispatch path, before the intent can be claimed by a worker.
+	if _, herr := t.ts.AddHypothesis(t.taskID, id, strings.TrimSpace(it.Summary), predictedFor(it)); herr != nil {
+		log.Printf("hypothesis write failed for intent %d: %v", id, herr)
+	}
 	// upstream lineage: link each (validated) fact/finding parent → this intent, so
 	// "multiple facts combine into one new intent" is expressible.
 	for _, parent := range parents {
@@ -1323,8 +1342,9 @@ func (t *ToolSet) addIntent() actool.CoreTool {
 	return t.writeExpTool("add_intent", "Generate [exploration directions] into the frontier and link them into the exploration graph. An intent is an open exploration direction, not a fixed type — describe freely in one summary sentence what to explore/verify/exploit.\n"+
 		"★Batch preferred: put multiple new directions filtered in one round into the intents array in a single submission (saves round trips vs. one call per item). Returns an ids array, same length and order as intents (failed items get id=0, details in errors). For a single intent, omit intents and pass the top-level summary.",
 		obj(map[string]any{
-			"intents":    map[string]any{"type": "array", "description": "[Prefer this] array of exploration directions to add, processed in order. Each element has the same fields as the top-level ones below (summary/asset_ids/parent_ids/priority). The returned ids match this array in length and order.", "items": map[string]any{"type": "object"}},
+			"intents":    map[string]any{"type": "array", "description": "[Prefer this] array of exploration directions to add, processed in order. Each element has the same fields as the top-level ones below (summary/predicted/asset_ids/parent_ids/priority). The returned ids match this array in length and order.", "items": map[string]any{"type": "object"}},
 			"summary":    str("[single] one sentence describing this exploration direction: what to do + why. Just write the direction clearly; asset ids are not required."),
+			"predicted":  str("What success looks like if this direction is right — the observable outcome that would confirm the claim (one sentence). It becomes this intent's hypothesis; a later run that disproves it is listed back to you under \"Falsified hypotheses — do not repeat\". Optional; derived from the summary when omitted."),
 			"asset_ids":  map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "the [target asset ids] this direction tests/attacks (**pass whenever possible**, 0/1/many; these are asset ids from list_assets, not exploration node ids): which assets (sites/endpoints/parameters/hosts etc.) this direction targets. Whenever the direction revolves around concrete assets, be sure to pass them — it is the structured marker of 'which targets this exploration hits', used for coverage dedup and linking the intent into the asset lineage. Leave empty only for pure global recon with truly no concrete target assets."},
 			"parent_ids": map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "upstream anchor ids (optional, 0/1/many): which [confirmed fact/finding] nodes this direction is synthesized from. **Only existing fact/finding node ids may be passed — not intents/goals/hints** — an intent must anchor on confirmed knowledge, finding-driven rather than planned out of thin air. Pass several when multiple facts jointly produce one new intent; leave empty for a top-level brand-new recon direction (it is automatically attached to the task's origin fact)."},
 			"priority":   intp("priority 0-10, default 5"),

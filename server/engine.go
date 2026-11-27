@@ -11,12 +11,12 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/xspeen/m-gear/agent"
-	"github.com/xspeen/m-gear/db"
-	"github.com/xspeen/m-gear/intercept"
 	"github.com/Autumn-27/norma/harness"
 	"github.com/Autumn-27/norma/llm"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/xspeen/m-gear/agent"
+	"github.com/xspeen/m-gear/db"
+	"github.com/xspeen/m-gear/intercept"
 )
 
 // isFKViolation reports whether err is a Postgres foreign-key violation (SQLSTATE
@@ -1413,6 +1413,8 @@ func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *ag
 		}
 	}
 	log.Printf("[worker %s] task %s intent #%d finished: %s (wrote back %s)", name, t.ID, intent.ID, state, wrote)
+	// 3A.3 — the worker's verdict lands on this intent's hypothesis.
+	e.resolveHypothesis(t, intent, state, wrote)
 	e.touch(t.ID)
 	t.NotifyDone(intent.ID) // results changed the graph -> wake the planner (with the just-finished intent id)
 	return true

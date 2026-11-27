@@ -1623,3 +1623,21 @@ CREATE INDEX IF NOT EXISTS idx_coverage_ledger_history_task ON coverage_ledger_h
 -- written with the guarded terminal status, cleared when the task moves back to a
 -- non-terminal state (revive), so an earlier run's reason never marks a later one.
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS end_reason TEXT NOT NULL DEFAULT '';
+
+-- Hypothesis DAG (3A): the falsifiable claim attached to every dispatched intent.
+-- See db/migrations/0015_hypotheses.sql (bigint keys, see ARCHITECTURE.md).
+CREATE TABLE IF NOT EXISTS hypotheses (
+    id            BIGSERIAL PRIMARY KEY,
+    task_id       BIGINT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+    intent_id     BIGINT NOT NULL REFERENCES exploration_nodes(id) ON DELETE CASCADE,
+    statement     TEXT NOT NULL,
+    predicted     TEXT NOT NULL DEFAULT '',
+    status        TEXT NOT NULL DEFAULT 'open'
+                  CHECK (status IN ('open','confirmed','falsified')),
+    evidence_ref  TEXT,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    resolved_at   TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS idx_hypotheses_task_status
+    ON hypotheses(task_id, status, resolved_at DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_hypotheses_intent ON hypotheses(intent_id);

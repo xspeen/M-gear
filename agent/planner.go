@@ -8,14 +8,14 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/xspeen/m-gear/db"
-	"github.com/xspeen/m-gear/intercept"
 	"github.com/Autumn-27/norma/agentcore"
 	"github.com/Autumn-27/norma/harness"
 	"github.com/Autumn-27/norma/llm"
 	"github.com/Autumn-27/norma/permission"
 	actool "github.com/Autumn-27/norma/tool"
 	"github.com/Autumn-27/norma/transcript"
+	"github.com/xspeen/m-gear/db"
+	"github.com/xspeen/m-gear/intercept"
 )
 
 // Planner is the event-driven LLM planner (docs §4.3): each time the asset or
@@ -442,6 +442,39 @@ func factOnlyBlock(ts *db.ExplorationStore, env dataEnvelope) string {
 	return b.String()
 }
 
+// plannerFalsifiedLimit is how many disproved claims one planning round sees.
+const plannerFalsifiedLimit = 10
+
+// falsifiedHypothesesBlock renders the last N disproved claims for this task as
+// a hard "do not repeat" section (3A.4). The planner must not dispatch an intent
+// whose hypothesis shape matches one of these rows.
+func falsifiedHypothesesBlock(ts *db.ExplorationStore, taskID int64, env dataEnvelope) string {
+	if ts == nil || taskID <= 0 {
+		return ""
+	}
+	rows, err := ts.FalsifiedHypotheses(taskID, plannerFalsifiedLimit)
+	if err != nil || len(rows) == 0 {
+		return ""
+	}
+	var list strings.Builder
+	for _, h := range rows {
+		fmt.Fprintf(&list, "  - claim: %s\n", truncOutput(strings.TrimSpace(h.Statement), 200))
+		if p := strings.TrimSpace(h.Predicted); p != "" {
+			fmt.Fprintf(&list, "      predicted: %s\n", truncOutput(p, 200))
+		}
+		if e := strings.TrimSpace(h.EvidenceRef); e != "" {
+			fmt.Fprintf(&list, "      evidence: %s\n", truncOutput(e, 80))
+		}
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "\n\n[Falsified hypotheses — do not repeat] %d claim(s) below were tested and disproved. "+
+		"Do not dispatch an intent whose hypothesis has the same shape as one of these — a repeat is guaranteed to be falsified again. Choose a genuinely different angle, target or mechanism.\n",
+		len(rows))
+	b.WriteString(env.wrap("falsified_hypotheses", strings.TrimRight(list.String(), "\n")))
+	b.WriteString("\n")
+	return b.String()
+}
+
 // plannerSituational is the planner's situational block for one round: the
 // envelope intro, the triggers, then the overview, all framed with env.
 func plannerSituational(evs []TriggerEvent, look triggerLookup, data map[string]any, env dataEnvelope) string {
@@ -571,6 +604,9 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 	// wrap-up round. Its agent-reported gap lines are framed with this message's env.
 	budgetRound, _ := ctx.Value(budgetRoundKey{}).(BudgetRound)
 	situational += tsx.coverageLedgerBlock(tc.Final || budgetRound.WrapUp, env)
+	// 3A.4 — falsification memory: the last N disproved claims for this task, so
+	// the planner never re-dispatches an intent whose hypothesis already lost.
+	situational += falsifiedHypothesesBlock(ts, taskID, env)
 	// The main run directory <workDir>/tasks/<taskID>/main; create it first.
 	taskDir := ensureRunDir(p.workDir, taskID, 0)
 	ctx = intercept.WithReviewContext(ctx, taskDir, intercept.ReviewBackground{})
