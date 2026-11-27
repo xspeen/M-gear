@@ -11,15 +11,15 @@ import (
 	"strings"
 	"time"
 
-	"github.com/xspeen/m-gear/db"
-	"github.com/xspeen/m-gear/egress"
-	"github.com/xspeen/m-gear/intercept"
 	"github.com/Autumn-27/norma/agentcore"
 	"github.com/Autumn-27/norma/harness"
 	"github.com/Autumn-27/norma/llm"
 	"github.com/Autumn-27/norma/permission"
 	actool "github.com/Autumn-27/norma/tool"
 	"github.com/Autumn-27/norma/transcript"
+	"github.com/xspeen/m-gear/db"
+	"github.com/xspeen/m-gear/egress"
+	"github.com/xspeen/m-gear/intercept"
 )
 
 // Worker is an LLM work agent (docs §4.4): it claims ONE intent, completes it
@@ -469,7 +469,14 @@ func intentAssetIDs(intent *db.Node) []int64 {
 }
 
 func renderIntentTask(intent *db.Node) string {
-	return fmt.Sprintf("\n\n[The intent you claimed (your only job this time: do just this one, produce only facts, stop when done)]:\n%s\nIntent id: %d (pass it when writing back record_fact / report_finding)", string(intent.Payload), intent.ID)
+	out := fmt.Sprintf("\n\n[The intent you claimed (your only job this time: do just this one, produce only facts, stop when done)]:\n%s\nIntent id: %d (pass it when writing back record_fact / report_finding)", string(intent.Payload), intent.ID)
+	// 3C.3 — an operator directive rides along with the intent: it is the
+	// operator's own instruction, appended verbatim and taking precedence over
+	// what the planner wrote for this intent.
+	if d := db.OperatorDirective(intent); d != "" {
+		out += "\n\n[Operator directive — this overrides the intent above, it comes directly from the operator, not the planner]:\n" + d
+	}
+	return out
 }
 
 // renderWorkerGraphOverview folds the global situational snapshot into the worker's

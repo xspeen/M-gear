@@ -25,6 +25,9 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/Autumn-27/norma/llm"
+	actool "github.com/Autumn-27/norma/tool"
+	"github.com/Autumn-27/norma/transcript"
 	"github.com/xspeen/m-gear/agent"
 	"github.com/xspeen/m-gear/archivestore"
 	"github.com/xspeen/m-gear/db"
@@ -34,9 +37,6 @@ import (
 	"github.com/xspeen/m-gear/llmrec"
 	"github.com/xspeen/m-gear/report"
 	"github.com/xspeen/m-gear/traffic"
-	"github.com/Autumn-27/norma/llm"
-	actool "github.com/Autumn-27/norma/tool"
-	"github.com/Autumn-27/norma/transcript"
 )
 
 // BuildVersion is the backend application version, injected from cmd/m-gear at
@@ -852,6 +852,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/tasks/{id}/intents/{iid}/rerun", s.rerunIntent)    // rerun one blocked/exhausted/stopped intent
 	mux.HandleFunc("POST /api/tasks/{id}/intents/rerun-blocked", s.rerunBlocked) // batch-rerun all blocked intents of this task
 	mux.HandleFunc("POST /api/active", s.setActive)
+
+	// operator injection channel (3C): bypass the planner queue with a
+	// high-priority directive claimed by the next (or a named) worker.
+	mux.HandleFunc("POST /api/operator/inject", s.operatorInject)
 
 	mux.HandleFunc("GET /api/llm", s.getLLM)
 	mux.HandleFunc("POST /api/llm", s.setLLM)

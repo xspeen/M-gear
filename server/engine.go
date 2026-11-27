@@ -1508,6 +1508,12 @@ func sleepCtx(ctx context.Context, d time.Duration) (done bool) {
 func (e *Engine) claimNext(t *Task, name string) (*db.Node, string) {
 	fr, _ := t.Store.Frontier(20)
 	for _, in := range fr {
+		// 3C.2 — an operator injection addressed to a specific worker is
+		// invisible to every other worker: it stays open until the named
+		// worker claims it.
+		if tgt := db.OperatorTargetWorker(in); tgt != "" && tgt != name {
+			continue
+		}
 		if token, _ := t.Store.ClaimIntentToken(in.ID, name); token != "" {
 			return in, token
 		}
