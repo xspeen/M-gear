@@ -98,6 +98,10 @@ the ordered `llm_profile_ids`. Omitting `llm_rotate` on an update preserves its 
 | :---: | :---: |
 | ![Tasks](screenshots/tasks.png) | ![Findings](screenshots/findings.png) |
 
+| Operator console: injection, guardrails, live activity |
+| :---: |
+| ![Operator console](screenshots/operator.png) |
+
 | Task execution: sessions and tool calls | Exploration graph |
 | :---: | :---: |
 | ![Execution](screenshots/sessions.png) | ![Exploration graph](screenshots/graph.png) |
@@ -1018,7 +1022,9 @@ This repository is the actively maintained community continuation of M-GEAR, ori
 **Upstream**: this codebase is derived from commit `3cb06383fd99ffe7686abe1d375de11da7cfad54`
 of an upstream AGPL-3.0 project — see [UPSTREAM.txt](UPSTREAM.txt). [LICENSE](LICENSE) is
 byte-identical to the upstream license file, and upstream copyright headers are retained.
-`docs/ARCHITECTURE.md` records where M-gear diverges from it.
+`docs/ARCHITECTURE.md` records where M-gear diverges from it. [opencode.md](opencode.md)
+documents how this repository was built with the opencode agent: the phase ledger, the files
+authored from scratch, and the design decisions behind each feature.
 
 ---
 
