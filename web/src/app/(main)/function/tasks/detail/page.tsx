@@ -228,7 +228,22 @@ function TaskDetailInner() {
   const [task, setTask] = React.useState<Task | null>(null);
   const [paused, setPaused] = React.useState(false);
   const [loaded, setLoaded] = React.useState(false);
-  const [tab, setTab] = React.useState("sessions");
+  // The open tab is deep-linkable (?tab=operator): it seeds the first render
+  // and every switch is written back with replaceState, so a tab can be
+  // bookmarked, shared and screenshotted without losing the rest of the query.
+  const [tab, setTab] = React.useState(() => {
+    const wanted = searchParams.get("tab") ?? "";
+    return TABS.some((item) => item.value === wanted) ? wanted : "sessions";
+  });
+  const onTabChange = React.useCallback(
+    (next: string) => {
+      setTab(next);
+      const url = new URL(window.location.href);
+      url.searchParams.set("tab", next);
+      window.history.replaceState(null, "", url);
+    },
+    [],
+  );
   const [interceptPendingCount, setInterceptPendingCount] = React.useState(0);
   const [profiles, setProfiles] = React.useState<LLMProfile[]>([]);
   const [archiving, setArchiving] = React.useState(false);
@@ -370,7 +385,7 @@ function TaskDetailInner() {
   );
 
   return (
-    <Tabs value={tab} onValueChange={setTab} className="flex flex-1 flex-col gap-0">
+    <Tabs value={tab} onValueChange={onTabChange} className="flex flex-1 flex-col gap-0">
       {/* Top fixed area */}
       <header className="sticky top-0 z-10 flex flex-col gap-2 border-b bg-background/95 px-4 py-2.5 backdrop-blur lg:px-6">
         <div className="flex items-center gap-2">
