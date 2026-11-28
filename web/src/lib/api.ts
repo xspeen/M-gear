@@ -76,6 +76,7 @@ import type {
   NotificationMeta,
   PromptVar,
   PromptVersion,
+  QuarantineEntry,
   SessionTokenUsage,
   Settings,
   Severity,
@@ -84,6 +85,7 @@ import type {
   SSProject,
   SSTask,
   Stats,
+  SteeringEntry,
   TamperDryRunRequest,
   TamperDryRunResult,
   TamperHook,
@@ -1545,4 +1547,28 @@ export const api = {
     get<{ hypotheses: Hypothesis[] }>(`/tasks/${encodeURIComponent(taskId)}/hypotheses`).then((r) =>
       arr(r.hypotheses),
     ),
+
+  // ---- operator guardrails (3E / 3F) ----
+  // Target quarantine: a TTL-bound no-go list enforced at the target gate for
+  // every worker — expiry lifts it, only the operator can lift it early.
+  operatorQuarantine: () => get<{ entries: QuarantineEntry[] }>("/operator/quarantine").then((r) => arr(r.entries)),
+  operatorQuarantineAdd: (body: { host: string; reason?: string; ttl_seconds: number }) =>
+    post<QuarantineEntry>("/operator/quarantine", body),
+  operatorQuarantineRemove: (host: string) =>
+    del<{ ok: boolean; host: string }>(`/operator/quarantine?host=${encodeURIComponent(host)}`),
+  // Planner steering: a directive rendered into the planner's next rounds, with
+  // its own round budget so it cannot become permanent policy.
+  operatorSteering: (taskId?: string) =>
+    get<{ steering: SteeringEntry[] }>(
+      `/operator/steer${taskId ? `?task_id=${encodeURIComponent(taskId)}` : ""}`,
+    ).then((r) => arr(r.steering)),
+  operatorSteer: (body: { directive: string; task_id?: string; rounds?: number; ttl_seconds?: number }) =>
+    post<SteeringEntry>("/operator/steer", body),
+  operatorSteerClear: (params: { id?: number; task_id?: string } = {}) => {
+    const qs = new URLSearchParams();
+    if (params.id) qs.set("id", String(params.id));
+    if (params.task_id) qs.set("task_id", params.task_id);
+    const suffix = qs.toString();
+    return del<{ cleared: number }>(`/operator/steer${suffix ? `?${suffix}` : ""}`);
+  },
 };

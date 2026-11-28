@@ -542,6 +542,26 @@ export interface Hypothesis {
   resolved_at?: string;
 }
 
+// QuarantineEntry is one operator no-go host (target quarantine, 3E): blocked
+// at the target gate for every worker until it expires on its own.
+export interface QuarantineEntry {
+  host: string;
+  reason: string;
+  until: string;
+  created_at: string;
+}
+
+// SteeringEntry is one operator directive rendered into the planner's next
+// rounds (planner steering, 3F), bounded by a round budget and an optional TTL.
+export interface SteeringEntry {
+  id: number;
+  task_id: number; // 0 = every task
+  directive: string;
+  remaining_rounds: number;
+  created_at: string;
+  expires_at?: string;
+}
+
 // FindingsPage is the server-side paginated response of the findings list.
 export interface FindingsPage {
   items: Finding[];

@@ -16,6 +16,7 @@ import type {
   Edge,
   Finding,
   FindingAsset,
+  Hypothesis,
   InterceptApprovalRow,
   InterceptAudit,
   InterceptPending,
@@ -28,11 +29,13 @@ import type {
   MissingSkill,
   PromptVar,
   PromptVersion,
+  QuarantineEntry,
   SessionTokenUsage,
   Settings,
   SkillCall,
   SkillItem,
   Stats,
+  SteeringEntry,
   Task,
   TaskCategory,
   TaskNode,
@@ -1292,6 +1295,89 @@ export const explorationGraph: { nodes: TaskNode[]; edges: Edge[] } = {
 };
 
 export const intents: TaskNode[] = explorationGraph.nodes.filter((n) => n.type === "intent");
+
+// ── operator guardrails (3E quarantine / 3F steering) ─────────────────────────
+// Populated so the Operator tab's guardrails section shows live-looking state
+// in the demo instead of two empty boxes.
+
+export const hypotheses: Hypothesis[] = [
+  {
+    id: 1,
+    task_id: 1,
+    intent_id: 3,
+    statement: "The search endpoint reflects unsanitized input back in the error message",
+    predicted: "Success looks like: a malformed q value produces a database error in the response body",
+    status: "confirmed",
+    evidence_ref: "traffic #4821",
+    created_at: T("2026-11-14T01:12:00Z"),
+    resolved_at: T("2026-11-14T01:19:00Z"),
+  },
+  {
+    id: 2,
+    task_id: 1,
+    intent_id: 5,
+    statement: "Order IDs are sequential and readable across accounts",
+    predicted: "Success looks like: id=1002 returns another user's order with id=1001 authenticated",
+    status: "confirmed",
+    evidence_ref: "traffic #4870",
+    created_at: T("2026-11-14T01:31:00Z"),
+    resolved_at: T("2026-11-14T01:38:00Z"),
+  },
+  {
+    id: 3,
+    task_id: 1,
+    intent_id: 7,
+    statement: "The admin panel is reachable by guessing the path",
+    predicted: "Success looks like: any /admin* path answers something other than 404",
+    status: "falsified",
+    evidence_ref: "404 on every candidate; WAF logs show the probes",
+    created_at: T("2026-11-14T01:44:00Z"),
+    resolved_at: T("2026-11-14T01:52:00Z"),
+  },
+  {
+    id: 4,
+    task_id: 1,
+    intent_id: 9,
+    statement: "The session cookie survives a password change",
+    predicted: "Success looks like: the old cookie still authenticates after change-password",
+    status: "open",
+    created_at: T("2026-11-14T02:03:00Z"),
+  },
+];
+
+export const quarantine: QuarantineEntry[] = [
+  {
+    host: "*.prod.acme-corp.com",
+    reason: "Production payment cluster — out of bounds for this engagement",
+    until: T("2026-11-28T18:00:00Z"),
+    created_at: T("2026-11-28T07:40:00Z"),
+  },
+  {
+    host: "staging.acme.com",
+    reason: "Fragile staging DB; the operator was paged last time",
+    until: T("2026-11-28T16:30:00Z"),
+    created_at: T("2026-11-28T07:55:00Z"),
+  },
+];
+
+export const steering: SteeringEntry[] = [
+  {
+    id: 1,
+    task_id: 1,
+    directive:
+      "Stop re-testing the search endpoint — move to the authenticated area and map the order API before proposing anything else.",
+    remaining_rounds: 2,
+    created_at: T("2026-11-28T08:10:00Z"),
+    expires_at: T("2026-11-28T10:10:00Z"),
+  },
+  {
+    id: 2,
+    task_id: 0,
+    directive: "Stay inside the acme.com scope. No brute force, no DoS, no writes to the production database.",
+    remaining_rounds: 3,
+    created_at: T("2026-11-28T08:12:00Z"),
+  },
+];
 export const frontier: TaskNode[] = explorationGraph.nodes.filter(
   (n) => n.type === "intent" && (n.state === "open" || n.state === "running"),
 );

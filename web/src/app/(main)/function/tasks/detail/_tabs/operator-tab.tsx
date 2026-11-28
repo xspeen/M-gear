@@ -10,6 +10,9 @@ import {
   RadarIcon,
   SendIcon,
   ShieldAlertIcon,
+  ShieldOffIcon,
+  SignpostIcon,
+  Trash2Icon,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -24,7 +27,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { intlLocale, t } from "@/i18n";
 import { api } from "@/lib/api";
 import { setVisibleInterval } from "@/lib/polling";
-import type { Activity, Finding, Hypothesis, TaskNode, TrafficExchange } from "@/lib/types";
+import type { Activity, Finding, Hypothesis, QuarantineEntry, SteeringEntry, TaskNode, TrafficExchange } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 // The operator console (3C / 3D): three panes over one task — what is queued and
@@ -100,6 +103,17 @@ export function OperatorTab({ taskId }: { taskId: string }) {
   const [targetWorker, setTargetWorker] = React.useState("");
   const [injecting, setInjecting] = React.useState(false);
 
+  // Guardrails (3E quarantine / 3F steering): the two direct operator levers
+  // that are neither an injection nor a kill switch.
+  const [quarantine, setQuarantine] = React.useState<QuarantineEntry[]>([]);
+  const [steering, setSteering] = React.useState<SteeringEntry[]>([]);
+  const [qHost, setQHost] = React.useState("");
+  const [qReason, setQReason] = React.useState("");
+  const [qTtl, setQTtl] = React.useState("600");
+  const [steerText, setSteerText] = React.useState("");
+  const [steerRounds, setSteerRounds] = React.useState("3");
+  const [guardBusy, setGuardBusy] = React.useState(false);
+
   React.useEffect(() => {
     let cancelled = false;
     const refresh = async () => {
@@ -109,14 +123,18 @@ export function OperatorTab({ taskId }: { taskId: string }) {
         api.activity(taskId, { limit: 80 }),
         api.findings(taskId),
         api.traffic(0, 30),
+        api.operatorQuarantine(),
+        api.operatorSteering(taskId),
       ]);
       if (cancelled) return;
-      const [i, h, a, f, tr] = results;
+      const [i, h, a, f, tr, q, st] = results;
       if (i.status === "fulfilled") setIntents(i.value);
       if (h.status === "fulfilled") setHypotheses(h.value);
       if (a.status === "fulfilled") setActivity(a.value.items);
       if (f.status === "fulfilled") setFindings(f.value);
       if (tr.status === "fulfilled") setTraffic(tr.value.exchanges ?? []);
+      if (q.status === "fulfilled") setQuarantine(q.value);
+      if (st.status === "fulfilled") setSteering(st.value);
       if (results.some((r) => r.status === "fulfilled")) setLoading(false);
     };
     void refresh();
@@ -157,6 +175,84 @@ export function OperatorTab({ taskId }: { taskId: string }) {
 
   const openIntents = intents.filter((n) => n.state === "open" || n.state === "running");
   const falsified = hypotheses.filter((h) => h.status === "falsified");
+
+  async function addQuarantine() {
+    const host = qHost.trim();
+    const ttl = Number.parseInt(qTtl, 10);
+    if (!host) {
+      toast.error(t("Host is required"));
+      return;
+    }
+    if (!Number.isFinite(ttl) || ttl <= 0) {
+      toast.error(t("TTL must be a positive number of seconds"));
+      return;
+    }
+    setGuardBusy(true);
+    try {
+      await api.operatorQuarantineAdd({ host, reason: qReason.trim() || undefined, ttl_seconds: ttl });
+      toast.success(t("Quarantined {host}", { host }), {
+        description: t("Blocked at the target gate for every worker until it expires."),
+      });
+      setQHost("");
+      setQReason("");
+      const r = await api.operatorQuarantine();
+      setQuarantine(r);
+    } catch (e) {
+      toast.error(t("Quarantine failed: {error}", { error: (e as Error).message }));
+    } finally {
+      setGuardBusy(false);
+    }
+  }
+
+  async function removeQuarantine(host: string) {
+    setGuardBusy(true);
+    try {
+      await api.operatorQuarantineRemove(host);
+      toast.success(t("Lifted quarantine on {host}", { host }));
+      setQuarantine((prev) => prev.filter((e) => e.host !== host));
+    } catch (e) {
+      toast.error(t("Quarantine failed: {error}", { error: (e as Error).message }));
+    } finally {
+      setGuardBusy(false);
+    }
+  }
+
+  async function addSteering() {
+    const text = steerText.trim();
+    const rounds = Number.parseInt(steerRounds, 10);
+    if (!text) {
+      toast.error(t("Directive is required"));
+      return;
+    }
+    setGuardBusy(true);
+    try {
+      const entry = await api.operatorSteer({
+        directive: text,
+        task_id: taskId,
+        rounds: Number.isFinite(rounds) && rounds > 0 ? rounds : undefined,
+      });
+      toast.success(t("Steering queued for {rounds} round(s)", { rounds: entry.remaining_rounds }));
+      setSteerText("");
+      const r = await api.operatorSteering(taskId);
+      setSteering(r);
+    } catch (e) {
+      toast.error(t("Steering failed: {error}", { error: (e as Error).message }));
+    } finally {
+      setGuardBusy(false);
+    }
+  }
+
+  async function clearSteering(id: number) {
+    setGuardBusy(true);
+    try {
+      await api.operatorSteerClear({ id });
+      setSteering((prev) => prev.filter((s) => s.id !== id));
+    } catch (e) {
+      toast.error(t("Steering failed: {error}", { error: (e as Error).message }));
+    } finally {
+      setGuardBusy(false);
+    }
+  }
 
   return (
     <div className="grid min-h-[70vh] gap-4 lg:grid-cols-[24rem_minmax(0,1fr)_24rem]">
@@ -276,6 +372,147 @@ export function OperatorTab({ taskId }: { taskId: string }) {
                 {h.status === "falsified" && h.evidence_ref && (
                   <p className="mt-0.5 truncate text-muted-foreground text-[11px]">{h.evidence_ref}</p>
                 )}
+              </li>
+            ))}
+          </ul>
+        )}
+        {/* Guardrails — the two direct levers that are neither an injection
+            nor a kill switch: a TTL-bound no-go list (3E) and planner
+            steering with a round budget (3F). */}
+        <div className="flex items-center justify-between border-t px-3 pt-3 pb-1">
+          <h3 className="flex items-center gap-1.5 font-medium text-xs">
+            <ShieldOffIcon className="size-3.5" />
+            {t("Target quarantine")}
+          </h3>
+          <Badge variant="outline" className="text-[10px]">
+            {quarantine.length}
+          </Badge>
+        </div>
+        <div className="flex flex-col gap-1.5 px-3 pb-2">
+          <div className="flex gap-1.5">
+            <Input
+              value={qHost}
+              onChange={(e) => setQHost(e.target.value)}
+              placeholder={t("host or *.suffix")}
+              className="h-7 flex-1 font-mono text-xs"
+              aria-label={t("Quarantine host")}
+            />
+            <Input
+              value={qTtl}
+              onChange={(e) => setQTtl(e.target.value)}
+              placeholder={t("seconds")}
+              className="h-7 w-20 text-xs tabular-nums"
+              aria-label={t("Quarantine TTL in seconds")}
+              inputMode="numeric"
+            />
+            <Button size="sm" variant="destructive" onClick={() => void addQuarantine()} disabled={guardBusy}>
+              {t("Block")}
+            </Button>
+          </div>
+          <Input
+            value={qReason}
+            onChange={(e) => setQReason(e.target.value)}
+            placeholder={t("reason (shown to the blocked worker)")}
+            className="h-7 text-xs"
+            aria-label={t("Quarantine reason")}
+          />
+          <p className="text-muted-foreground text-[11px]">
+            {t("Enforced at the target gate for every worker; expires on its own.")}
+          </p>
+        </div>
+        {quarantine.length === 0 ? (
+          <Empty>{t("No hosts quarantined")}</Empty>
+        ) : (
+          <ul className="flex flex-col gap-1 px-2 pb-2">
+            {quarantine.map((e) => (
+              <li
+                key={e.host}
+                className="flex items-start gap-1.5 rounded-md border border-red-500/40 bg-red-500/5 px-2 py-1.5 text-xs"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-mono" title={e.host}>
+                    {e.host}
+                  </p>
+                  {e.reason && <p className="mt-0.5 line-clamp-2 text-muted-foreground">{e.reason}</p>}
+                  <p className="mt-0.5 text-muted-foreground text-[11px] tabular-nums">
+                    {t("until {time}", { time: new Date(e.until).toLocaleTimeString(intlLocale) })}
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="size-6 shrink-0 text-muted-foreground"
+                  onClick={() => void removeQuarantine(e.host)}
+                  disabled={guardBusy}
+                  aria-label={t("Lift quarantine on {host}", { host: e.host })}
+                >
+                  <Trash2Icon className="size-3.5" />
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <div className="flex items-center justify-between border-t px-3 pt-3 pb-1">
+          <h3 className="flex items-center gap-1.5 font-medium text-xs">
+            <SignpostIcon className="size-3.5" />
+            {t("Planner steering")}
+          </h3>
+          <Badge variant="outline" className="text-[10px]">
+            {steering.length}
+          </Badge>
+        </div>
+        <div className="flex flex-col gap-1.5 px-3 pb-2">
+          <Textarea
+            value={steerText}
+            onChange={(e) => setSteerText(e.target.value)}
+            placeholder={t("Directive for the planner's next rounds")}
+            rows={2}
+            maxLength={4000}
+            className="resize-none text-xs"
+          />
+          <div className="flex items-center gap-1.5">
+            <Input
+              value={steerRounds}
+              onChange={(e) => setSteerRounds(e.target.value)}
+              placeholder={t("rounds")}
+              className="h-7 w-20 text-xs tabular-nums"
+              aria-label={t("Steering rounds")}
+              inputMode="numeric"
+            />
+            <Button size="sm" onClick={() => void addSteering()} disabled={guardBusy || !steerText.trim()}>
+              {t("Steer")}
+            </Button>
+            <p className="text-muted-foreground flex-1 text-[11px]">
+              {t("Rendered straight into the planner, then expires.")}
+            </p>
+          </div>
+        </div>
+        {steering.length === 0 ? (
+          <Empty>{t("No steering directives")}</Empty>
+        ) : (
+          <ul className="flex flex-col gap-1 px-2 pb-3">
+            {steering.map((s) => (
+              <li key={s.id} className="rounded-md bg-muted/40 px-2 py-1.5 text-xs">
+                <div className="flex items-center gap-1.5">
+                  <Badge variant="outline" className="text-[10px]">
+                    {s.task_id === 0 ? t("all tasks") : `#${s.task_id}`}
+                  </Badge>
+                  <span className="text-muted-foreground tabular-nums">
+                    {t("{rounds} round(s) left", { rounds: s.remaining_rounds })}
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="ml-auto size-6 shrink-0 text-muted-foreground"
+                    onClick={() => void clearSteering(s.id)}
+                    disabled={guardBusy}
+                    aria-label={t("Clear steering directive")}
+                  >
+                    <Trash2Icon className="size-3.5" />
+                  </Button>
+                </div>
+                <p className="mt-1 line-clamp-3 break-words">{s.directive}</p>
               </li>
             ))}
           </ul>

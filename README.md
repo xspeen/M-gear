@@ -235,6 +235,20 @@ worker remains confined to the intent it claimed.
   `POST /api/operator/halt` pauses every task, revokes every session and writes
   `logs/teardown-<timestamp>.log`. The **Halt** button sits in the global header and in the task
   header; the **Operator** tab is the three-pane console for injection, live activity and evidence.
+- **Target quarantine** (`GET/POST/DELETE /api/operator/quarantine`): put a host — or a
+  `*.suffix` pattern — on a TTL-bound no-go list that the target gate enforces for *every*
+  worker, ahead of asset rules and exemptions. It expires on its own; a non-positive TTL is
+  refused, so a quarantine can never quietly become scope. The Operator tab lists the active
+  entries with add and lift controls.
+- **Planner steering** (`GET/POST/DELETE /api/operator/steer`): a directive rendered straight
+  into the planner's next rounds, bypassing the worker injection channel entirely. Bounded twice
+  — a round budget that decrements each time it is rendered (rows delete at zero) and an optional
+  TTL — so a steering note cannot become permanent policy. Global or task-scoped.
+- **Auto-synthesis on confirmed findings** (`MGEAR_AUTOSYNTH`, off by default): when a worker
+  confirms a finding whose evidence names an endpoint with an injectable parameter, a synthesis
+  intent is enqueued against it — deduplicated per endpoint, priority 6 (above the planner,
+  below operator injection), joining the hypothesis DAG. Budget via `MGEAR_AUTOSYNTH_BUDGET`
+  (default 12, clamped 1–64).
 
 ### Evidence, not chat logs
 

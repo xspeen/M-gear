@@ -202,6 +202,11 @@ function stopMockRetest(conversationID: number) {
   }
 }
 const mockIntents = structuredClone(D.intents);
+// Guardrails runtime state (3E/3F): mutable copies so add/remove in the demo
+// behaves like the real API instead of snapping back on every poll.
+const mockQuarantine = structuredClone(D.quarantine);
+const mockSteering = structuredClone(D.steering);
+let mockSteerSeq = mockSteering.reduce((max, s) => Math.max(max, s.id), 0);
 const mockCompanies = structuredClone(D.companies);
 const mockAssets = structuredClone(D.assets);
 const mockActivity = structuredClone(D.activity);
@@ -1058,6 +1063,73 @@ function route(m: string, path: string, seg: string[], q: URLSearchParams, b: Re
 
   // ── auth: let the demo go straight to the main UI ──
   if (path === "/auth/status") return { initialized: true };
+
+  // ── operator guardrails (3E quarantine / 3F steering) ──
+  if (path === "/operator/quarantine") {
+    if (m === "GET") return { entries: mockQuarantine };
+    if (m === "POST") {
+      const host = String(b.host ?? "").trim();
+      const ttl = Number(b.ttl_seconds) || 0;
+      if (!host) throw new Error("host is required");
+      if (ttl <= 0) throw new Error("ttl_seconds must be positive");
+      const entry = {
+        host: host.toLowerCase(),
+        reason: String(b.reason ?? "").trim(),
+        until: new Date(Date.now() + ttl * 1000).toISOString(),
+        created_at: new Date().toISOString(),
+      };
+      const idx = mockQuarantine.findIndex((e) => e.host === entry.host);
+      if (idx >= 0) mockQuarantine[idx] = entry;
+      else mockQuarantine.unshift(entry);
+      return entry;
+    }
+    if (m === "DELETE") {
+      const host = (q.get("host") ?? "").toLowerCase();
+      const idx = mockQuarantine.findIndex((e) => e.host === host);
+      if (idx < 0) throw new Error("no quarantine entry for that host");
+      mockQuarantine.splice(idx, 1);
+      return { ok: true, host };
+    }
+  }
+  if (path === "/operator/steer") {
+    if (m === "GET") {
+      const taskID = Number(q.get("task_id") ?? 0);
+      return { steering: taskID > 0 ? mockSteering.filter((s) => s.task_id === 0 || s.task_id === taskID) : mockSteering.filter((s) => s.task_id === 0) };
+    }
+    if (m === "POST") {
+      const directive = String(b.directive ?? "").trim();
+      if (!directive) throw new Error("directive is required");
+      const entry = {
+        id: ++mockSteerSeq,
+        task_id: Number(b.task_id ?? 0) || 0,
+        directive,
+        remaining_rounds: Math.min(20, Math.max(1, Number(b.rounds) || 3)),
+        created_at: new Date().toISOString(),
+        ...(b.ttl_seconds ? { expires_at: new Date(Date.now() + Number(b.ttl_seconds) * 1000).toISOString() } : {}),
+      };
+      mockSteering.unshift(entry);
+      return entry;
+    }
+    if (m === "DELETE") {
+      const id = Number(q.get("id") ?? 0);
+      const taskID = Number(q.get("task_id") ?? 0);
+      let cleared = 0;
+      for (let i = mockSteering.length - 1; i >= 0; i--) {
+        const s = mockSteering[i];
+        if ((id > 0 && s.id === id) || (id === 0 && taskID > 0 && s.task_id === taskID) || (id === 0 && taskID === 0)) {
+          mockSteering.splice(i, 1);
+          cleared++;
+        }
+      }
+      return { cleared };
+    }
+  }
+  // The task's falsification memory (3A) for the Operator tab.
+  if (seg[0] === "tasks" && seg[2] === "hypotheses" && m === "GET") {
+    const taskID = Number((seg[1] ?? "").replace(/\D/g, "")) || 0;
+    return { hypotheses: taskID > 0 ? D.hypotheses.filter((h) => h.task_id === taskID) : D.hypotheses };
+  }
+
   if (path === "/auth/login" || path === "/auth/init") return { token: "mock-demo" };
   if (path === "/auth/change-password") return { ok: true };
 
