@@ -11,10 +11,10 @@
 Self-hosted multi-agent offensive security. A planner explores, workers run real tools,
 and every finding stays bound to the assets and HTTP traffic that prove it.
 
-[![Release](https://img.shields.io/github/v/release/xspeen/M-gear?label=release&color=6b34db)](https://github.com/xspeen/M-gear/releases)
-[![License](https://img.shields.io/github/license/xspeen/M-gear?color=6b34db)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/xspeen/M-gear?label=release&color=ff5c00)](https://github.com/xspeen/M-gear/releases)
+[![License](https://img.shields.io/github/license/xspeen/M-gear?color=ff5c00)](LICENSE)
 [![CI](https://github.com/xspeen/M-gear/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xspeen/M-gear/actions/workflows/ci.yml)
-[![Go](https://img.shields.io/github/go-mod/go-version/xspeen/M-gear?color=6b34db)](go.mod)
+[![Go](https://img.shields.io/github/go-mod/go-version/xspeen/M-gear?color=ff5c00)](go.mod)
 [![Discord](https://img.shields.io/badge/Discord-join%20the%20server-5865F2?logo=discord&logoColor=white)](https://discord.gg/VKyvMTcgXh)
 
 [Quick start](#quick-start) · [Screenshots](#screenshots) · [How it works](#how-it-works) · [Install](#installation) · [Configuration](#configuration) · [Security](SECURITY.md)
@@ -48,7 +48,7 @@ justify it, and every autonomous action passes through scope rules, approval gat
 
 ```bash
 git clone https://github.com/xspeen/M-gear.git
-cd M-GEAR
+cd m-gear
 cp .env.example .env            # set POSTGRES_PASSWORD (and optionally an LLM key)
 docker compose up -d --build    # builds from this checkout, starts PostgreSQL
 ```
@@ -217,6 +217,25 @@ worker remains confined to the intent it claimed.
 
 ## Features
 
+### Operator channel and long-horizon memory
+
+- **Hypothesis DAG with falsification memory** (`db/hypotheses.go`, migration `0015`): every
+  intent carries a prediction; when it terminates the prediction is scored against what actually
+  happened and the verdict is fed back to the planner, so a refuted idea is never re-proposed.
+  Claims are queryable at `GET /api/tasks/{id}/hypotheses`.
+- **Payload synthesis worker with response oracle** (`synthesis/`): a second worker type that runs
+  no model — it fixes a baseline, mutates a seed payload deterministically, scores status / length
+  / reflection / timing deltas, and records a finding the moment a blocking signature disappears.
+  Winning variants land in a shared context store other workers can reuse.
+- **Operator injection channel** (`POST /api/operator/inject`): send a directive straight to a
+  worker at priority 9, skipping the planner queue, optionally addressed to one named worker. It
+  joins the hypothesis DAG like any other claim.
+- **Aggressive mode with scope enforcement and kill switch** (`MGEAR_AGGRESSIVE_MODE`): raises the
+  worker's urgency *inside the existing scope* — refusals are logged, never widened — and
+  `POST /api/operator/halt` pauses every task, revokes every session and writes
+  `logs/teardown-<timestamp>.log`. The **Halt** button sits in the global header and in the task
+  header; the **Operator** tab is the three-pane console for injection, live activity and evidence.
+
 ### Evidence, not chat logs
 
 - **Recording MITM proxy** (`:8788`) with a generated CA: every Bash/HTTP tool call is traced, and
@@ -321,7 +340,7 @@ worker remains confined to the intent it claimed.
 
 ```bash
 git clone https://github.com/xspeen/M-gear.git
-cd M-GEAR
+cd m-gear
 ./install.sh
 ```
 
@@ -342,7 +361,7 @@ Build from a checkout with Docker Compose:
 
 ```bash
 git clone https://github.com/xspeen/M-gear.git
-cd M-GEAR
+cd m-gear
 cp .env.example .env            # set POSTGRES_PASSWORD, optionally ANTHROPIC_API_KEY
 docker compose up -d --build
 # → http://localhost:8787
@@ -823,7 +842,7 @@ Your data is unaffected: `./data`, the `pgdata` volume and `./skills` are not pa
 #### Option 1: one-click update script
 
 ```bash
-cd M-GEAR
+cd m-gear
 ./update.sh
 ```
 
@@ -834,7 +853,7 @@ recompile `./m-gear`; restart the process for it to take effect).
 #### Option 2: Docker (Compose or GHCR image)
 
 ```bash
-cd M-GEAR
+cd m-gear
 git pull
 docker compose build m-gear
 docker compose up -d m-gear
@@ -981,6 +1000,11 @@ Operational security properties:
 ## About this project
 
 This repository is the actively maintained community continuation of M-GEAR, originally by [Autumn-27](https://github.com/Autumn-27). It diverges from the original with its own features and fixes, tracked in [CHANGELOG.md](CHANGELOG.md), under the same AGPL-3.0 license. The original repository is no longer public, so the link points to the author profile.
+
+**Upstream**: this codebase is derived from commit `3cb06383fd99ffe7686abe1d375de11da7cfad54`
+of an upstream AGPL-3.0 project — see [UPSTREAM.txt](UPSTREAM.txt). [LICENSE](LICENSE) is
+byte-identical to the upstream license file, and upstream copyright headers are retained.
+`docs/ARCHITECTURE.md` records where M-gear diverges from it.
 
 ---
 
