@@ -2043,6 +2043,11 @@ func (t *Task) NotifyFinding(intentID int64, summary string) {
 	t.pendingTriggers = append(t.pendingTriggers, agent.TriggerEvent{Kind: "finding", IntentID: intentID, Detail: summary})
 	t.trigMu.Unlock()
 	t.Notify()
+	// 3G — auto-synthesis: a confirmed finding that names an injectable
+	// endpoint queues a mutation loop against it (no-op unless MGEAR_AUTOSYNTH
+	// is on). Runs after the planner wake so the extra DB reads never delay
+	// the finding notification itself.
+	t.maybeAutoSynth(intentID, summary)
 }
 
 // NotifyGoal records that one OR MORE goals were added in a single set_goals call —
