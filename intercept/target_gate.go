@@ -154,6 +154,15 @@ func (c *targetCheck) run(targets []Target) ([]TargetRequest, TargetResult) {
 		return nil, TargetResult{Code: TargetGateUnavailable, Host: targets[0].Host, Port: targets[0].Port, Reason: err.Error()}
 	}
 	first := &checkedTarget{Target: targets[0]}
+	// Operator quarantine is checked before the asset rules: it is a direct
+	// operator decision, not a scope rule, and it cannot be exempted or pinned
+	// around.
+	for _, t := range targets {
+		if reason, hit := QuarantineHit(t.Host); hit {
+			ct := &checkedTarget{Target: t}
+			return c.block(TargetQuarantined, "quarantined", ct, reason)
+		}
+	}
 	rules, err := i.targets.BlockRules(c.ref)
 	if err != nil {
 		return c.block(TargetGateUnavailable, "gate_unavailable", first, "the asset rules could not be read: "+err.Error())

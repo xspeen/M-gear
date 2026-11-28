@@ -258,6 +258,9 @@ var targetGuidance = map[string]string{
 	intercept.TargetRuleBlocked: "The call was not executed and no approval was requested. " +
 		"The operator's rules exclude this target: do not reach it another way.",
 	intercept.TargetTooMany: "The call was not executed and no approval was requested. Name fewer new targets per call.",
+	intercept.TargetQuarantined: "The call was not executed and no approval was requested. " +
+		"The operator has quarantined this host for now: do not reach it, do not reach it another way, " +
+		"and do not retry until the quarantine is lifted.",
 	intercept.TargetGateUnavailable: "The call was not executed. This is a failure on the platform side, not a block by the target. " +
 		"Retry the same call later, or report the failure.",
 }

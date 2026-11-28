@@ -40,6 +40,11 @@ func GateRenderedURL(ctx context.Context, toolName, rawURL string) TargetResult 
 	if err != nil {
 		return undeterminedTarget(ctx, scope, toolName, input, "the target of the rendered URL could not be read ("+err.Error()+")")
 	}
+	// Operator quarantine outranks every other decision: the host was taken off
+	// the table directly, with no approval and no exemption to clear it.
+	if reason, hit := QuarantineHit(t.Host); hit {
+		return TargetResult{Code: TargetQuarantined, Host: t.Host, Port: t.Port, Reason: reason}
+	}
 	return gateRendered(ctx, scope, toolName, input, []Target{t}, []string{rawURL})
 }
 

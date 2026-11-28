@@ -862,6 +862,11 @@ func (s *Server) Handler() http.Handler {
 	// kill switch (3D.3): halt every worker, revoke sessions, write the
 	// teardown record.
 	mux.HandleFunc("POST /api/operator/halt", s.operatorHalt)
+	// target quarantine (3E): a direct operator no-go list enforced at the
+	// target gate, with its own TTL so it cannot silently become scope.
+	mux.HandleFunc("GET /api/operator/quarantine", s.operatorListQuarantine)
+	mux.HandleFunc("POST /api/operator/quarantine", s.operatorAddQuarantine)
+	mux.HandleFunc("DELETE /api/operator/quarantine", s.operatorRemoveQuarantine)
 
 	mux.HandleFunc("GET /api/llm", s.getLLM)
 	mux.HandleFunc("POST /api/llm", s.setLLM)
