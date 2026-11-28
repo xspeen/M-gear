@@ -300,82 +300,6 @@ export function OperatorTab({ taskId }: { taskId: string }) {
           </p>
         </div>
 
-        <div className="flex items-center justify-between px-3 pt-3 pb-1">
-          <h3 className="flex items-center gap-1.5 font-medium text-xs">
-            <InboxIcon className="size-3.5" />
-            {t("Intent queue")}
-          </h3>
-          <Badge variant="outline" className="text-[10px]">
-            {openIntents.length}
-          </Badge>
-        </div>
-        {loading && intents.length === 0 ? (
-          <div className="flex justify-center py-6">
-            <Spinner />
-          </div>
-        ) : intents.length === 0 ? (
-          <Empty>{t("No intents yet")}</Empty>
-        ) : (
-          <ul className="flex flex-col gap-1 px-2 pb-2">
-            {intents.slice(0, 60).map((n) => {
-              const operator = n.origin === "operator";
-              return (
-                <li
-                  key={n.id}
-                  className={cn(
-                    "rounded-md border px-2 py-1.5 text-xs",
-                    operator ? "border-orange-500/40 bg-orange-500/5" : "border-transparent bg-muted/40",
-                  )}
-                >
-                  <div className="flex items-center gap-1.5">
-                    <StatusBadge domain="intent" value={n.state} dot />
-                    <span className="text-muted-foreground">#{n.id}</span>
-                    <span className="ml-auto text-muted-foreground">P{n.priority}</span>
-                    {operator && (
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <span className="text-orange-500">
-                            <ShieldAlertIcon className="size-3.5" />
-                          </span>
-                        </TooltipTrigger>
-                        <TooltipContent>{t("Operator injection")}</TooltipContent>
-                      </Tooltip>
-                    )}
-                  </div>
-                  <p className="mt-1 line-clamp-3 break-words text-foreground/90">{intentSummary(n)}</p>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-
-        <div className="flex items-center justify-between border-t px-3 pt-3 pb-1">
-          <h3 className="flex items-center gap-1.5 font-medium text-xs">
-            <BrainCircuitIcon className="size-3.5" />
-            {t("Falsification memory")}
-          </h3>
-          <Badge variant="outline" className="text-[10px] text-red-600 dark:text-red-400">
-            {falsified.length}
-          </Badge>
-        </div>
-        {hypotheses.length === 0 ? (
-          <Empty>{t("No hypotheses recorded")}</Empty>
-        ) : (
-          <ul className="flex flex-col gap-1 px-2 pb-3">
-            {hypotheses.slice(0, 30).map((h) => (
-              <li key={h.id} className="rounded-md bg-muted/40 px-2 py-1.5 text-xs">
-                <div className="flex items-center gap-1.5">
-                  <StatusBadge domain="hypothesis" value={h.status} dot />
-                  <span className="text-muted-foreground">#{h.intent_id}</span>
-                </div>
-                <p className="mt-1 line-clamp-3 break-words">{h.statement}</p>
-                {h.status === "falsified" && h.evidence_ref && (
-                  <p className="mt-0.5 truncate text-muted-foreground text-[11px]">{h.evidence_ref}</p>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
         {/* Guardrails — the two direct levers that are neither an injection
             nor a kill switch: a TTL-bound no-go list (3E) and planner
             steering with a round budget (3F). */}
@@ -513,6 +437,83 @@ export function OperatorTab({ taskId }: { taskId: string }) {
                   </Button>
                 </div>
                 <p className="mt-1 line-clamp-3 break-words">{s.directive}</p>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <div className="flex items-center justify-between border-t px-3 pt-3 pb-1">
+          <h3 className="flex items-center gap-1.5 font-medium text-xs">
+            <InboxIcon className="size-3.5" />
+            {t("Intent queue")}
+          </h3>
+          <Badge variant="outline" className="text-[10px]">
+            {openIntents.length}
+          </Badge>
+        </div>
+        {loading && intents.length === 0 ? (
+          <div className="flex justify-center py-6">
+            <Spinner />
+          </div>
+        ) : intents.length === 0 ? (
+          <Empty>{t("No intents yet")}</Empty>
+        ) : (
+          <ul className="flex flex-col gap-1 px-2 pb-2">
+            {intents.slice(0, 60).map((n) => {
+              const operator = n.origin === "operator";
+              return (
+                <li
+                  key={n.id}
+                  className={cn(
+                    "rounded-md border px-2 py-1.5 text-xs",
+                    operator ? "border-orange-500/40 bg-orange-500/5" : "border-transparent bg-muted/40",
+                  )}
+                >
+                  <div className="flex items-center gap-1.5">
+                    <StatusBadge domain="intent" value={n.state} dot />
+                    <span className="text-muted-foreground">#{n.id}</span>
+                    <span className="ml-auto text-muted-foreground">P{n.priority}</span>
+                    {operator && (
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <span className="text-orange-500">
+                            <ShieldAlertIcon className="size-3.5" />
+                          </span>
+                        </TooltipTrigger>
+                        <TooltipContent>{t("Operator injection")}</TooltipContent>
+                      </Tooltip>
+                    )}
+                  </div>
+                  <p className="mt-1 line-clamp-3 break-words text-foreground/90">{intentSummary(n)}</p>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+
+        <div className="flex items-center justify-between border-t px-3 pt-3 pb-1">
+          <h3 className="flex items-center gap-1.5 font-medium text-xs">
+            <BrainCircuitIcon className="size-3.5" />
+            {t("Falsification memory")}
+          </h3>
+          <Badge variant="outline" className="text-[10px] text-red-600 dark:text-red-400">
+            {falsified.length}
+          </Badge>
+        </div>
+        {hypotheses.length === 0 ? (
+          <Empty>{t("No hypotheses recorded")}</Empty>
+        ) : (
+          <ul className="flex flex-col gap-1 px-2 pb-3">
+            {hypotheses.slice(0, 30).map((h) => (
+              <li key={h.id} className="rounded-md bg-muted/40 px-2 py-1.5 text-xs">
+                <div className="flex items-center gap-1.5">
+                  <StatusBadge domain="hypothesis" value={h.status} dot />
+                  <span className="text-muted-foreground">#{h.intent_id}</span>
+                </div>
+                <p className="mt-1 line-clamp-3 break-words">{h.statement}</p>
+                {h.status === "falsified" && h.evidence_ref && (
+                  <p className="mt-0.5 truncate text-muted-foreground text-[11px]">{h.evidence_ref}</p>
+                )}
               </li>
             ))}
           </ul>
