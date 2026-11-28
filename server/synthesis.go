@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"strconv"
@@ -84,6 +85,13 @@ func (e *Engine) runSynthesis(ctx context.Context, t *Task, name string, req syn
 	sender := synthesis.NewHTTPSender(time.Duration(cfg.Thresholds.TimeoutMs) * time.Millisecond)
 	res, err := synthesis.Run(ctx, req, sender, cfg, logf)
 	if err != nil {
+		// 3D.2 — a refused target is a fact, not a crash: log the worker-level
+		// scope refusal loudly and let the intent finish with the refusal as
+		// its outcome.
+		if errors.Is(err, synthesis.ErrOutOfScope) {
+			logScopeRefusal(name, "synthesis", req.Target, err.Error())
+			logf("scope refusal: " + err.Error())
+		}
 		return "", wrote, err
 	}
 	if !res.Bypass {

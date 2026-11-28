@@ -142,6 +142,27 @@ ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, ver
 	return 1, true, nil
 }
 
+// BumpPasswordVersion increments the monotonic session version without touching
+// the password hash: every session minted before this call stops verifying, so
+// the kill switch (3D.3) can revoke all sessions at once. The returned version
+// is the value the caller's own next login must carry.
+func (d *DB) BumpPasswordVersion(versionKey string) (int64, error) {
+	var raw string
+	err := d.QueryRow(`
+INSERT INTO settings(key, value) VALUES ($1, '1')
+ON CONFLICT (key) DO UPDATE
+SET value = (settings.value::bigint + 1)::text, updated_at = now()
+RETURNING value`, versionKey).Scan(&raw)
+	if err != nil {
+		return 0, err
+	}
+	n, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil {
+		return 0, err
+	}
+	return n, nil
+}
+
 // GetBool returns the boolean setting, or def when unset/unparseable.
 func (d *DB) GetBool(key string, def bool) bool {
 	v, ok, err := d.GetSetting(key)

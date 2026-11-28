@@ -856,6 +856,9 @@ func (s *Server) Handler() http.Handler {
 	// operator injection channel (3C): bypass the planner queue with a
 	// high-priority directive claimed by the next (or a named) worker.
 	mux.HandleFunc("POST /api/operator/inject", s.operatorInject)
+	// kill switch (3D.3): halt every worker, revoke sessions, write the
+	// teardown record.
+	mux.HandleFunc("POST /api/operator/halt", s.operatorHalt)
 
 	mux.HandleFunc("GET /api/llm", s.getLLM)
 	mux.HandleFunc("POST /api/llm", s.setLLM)

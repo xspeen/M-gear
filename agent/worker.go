@@ -17,6 +17,7 @@ import (
 	"github.com/Autumn-27/norma/permission"
 	actool "github.com/Autumn-27/norma/tool"
 	"github.com/Autumn-27/norma/transcript"
+	"github.com/xspeen/m-gear/config"
 	"github.com/xspeen/m-gear/db"
 	"github.com/xspeen/m-gear/egress"
 	"github.com/xspeen/m-gear/intercept"
@@ -476,8 +477,25 @@ func renderIntentTask(intent *db.Node) string {
 	if d := db.OperatorDirective(intent); d != "" {
 		out += "\n\n[Operator directive — this overrides the intent above, it comes directly from the operator, not the planner]:\n" + d
 	}
+	// 3D.1 — aggressive mode raises the worker's urgency. It only changes how
+	// hard the worker pushes inside the scope it already has: no extra targets,
+	// no permission hedging. Scope enforcement and the kill switch are
+	// unaffected, and the operator can turn the mode off between runs.
+	if config.AggressiveMode() {
+		out += aggressiveBlock
+	}
 	return out
 }
+
+// aggressiveBlock is appended to every intent under MGEAR_AGGRESSIVE_MODE=1.
+const aggressiveBlock = `
+
+[Aggressive mode is ON — set by the operator, not the planner]
+- Move fast: run the obvious checks back to back without pausing to ask whether you should. The scope above is already authorized; staying inside it is your only boundary.
+- Do not narrate intent or wait for confirmation between tool calls. Execute, read the result, continue.
+- When a path looks promising, push it to a real result (a reproduced request, a captured response) instead of stopping at the first hint. Evidence beats speculation.
+- If a request is refused because the target is out of scope, log the refusal and stop that branch — aggressive mode never widens the target list. Report it as a fact and move on.
+- Still write back every fact you established. Speed does not excuse missing write-backs.`
 
 // renderWorkerGraphOverview folds the global situational snapshot into the worker's
 // launch USER message for AWARENESS ONLY. The framing is deliberately strong: the overview

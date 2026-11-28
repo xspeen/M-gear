@@ -15,6 +15,7 @@ import (
 	"github.com/Autumn-27/norma/llm"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/xspeen/m-gear/agent"
+	"github.com/xspeen/m-gear/config"
 	"github.com/xspeen/m-gear/db"
 	"github.com/xspeen/m-gear/intercept"
 )
@@ -834,6 +835,11 @@ func (e *Engine) ReadyFor(t *Task) bool {
 // automatically once LLM is set from the UI).
 func (e *Engine) Run(ctx context.Context, t *Task) {
 	workers := e.m.Workers()
+	if config.AggressiveMode() {
+		// 3D — the flag is per-process and read per run: turning it on restarts
+		// nothing, it only changes what the workers are told from here on.
+		log.Printf("[aggressive] task %s: aggressive mode ON (workers push harder; scope enforcement and kill switch unchanged)", t.ID)
+	}
 	e.deleteMu.RLock()
 	if e.IsDeleting(t.ID) {
 		e.deleteMu.RUnlock()
