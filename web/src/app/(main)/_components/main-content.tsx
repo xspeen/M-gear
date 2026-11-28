@@ -34,7 +34,7 @@ function isFullBleed(pathname: string) {
   return normalized.startsWith("/function/tasks/");
 }
 
-const RELEASES_URL = "https://github.com/xspeen/M-GEAR/releases";
+const RELEASES_URL = "https://github.com/xspeen/M-gear/releases";
 const UPDATE_DISMISSED_KEY = "m-gear-update-dismissed";
 
 export function MainContent({ children }: { children: ReactNode }) {

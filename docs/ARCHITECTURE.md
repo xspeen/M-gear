@@ -1,6 +1,6 @@
 # M-GEAR architecture (code-level companion)
 
-The README's [Architecture](https://github.com/xspeen/M-GEAR#architecture) section has the
+The README's [Architecture](https://github.com/xspeen/M-gear#architecture) section has the
 component diagram and the 10,000-foot view. This document records the code-level map,
 the execution flow and the trust boundaries that are easy to miss when reading the
 packages in isolation.
@@ -104,7 +104,84 @@ binary via `server/webui_embed.go` when built with `-tags embedui`.
 - **ADR-003 — AES-GCM with per-column AAD.** Sealed values are bound to their table and
   column (and settings to their key), so a ciphertext cannot be moved to another field.
 
-## 7. Where to look next
+## 7. M-gear extensions: integration points
+
+Four capabilities sit on top of the upstream architecture. Each one deliberately
+reuses an existing seam rather than adding a parallel path.
+
+### 7.1 Hypothesis DAG with falsification memory
+
+Every intent can carry a *prediction*; when the intent reaches a terminal state the
+prediction is scored against what actually happened, and the score is fed back to the
+planner so a refuted idea is never re-proposed.
+
+- **Storage:** `hypotheses` (`db/migrations/0015_hypotheses.sql`, DDL mirrored in
+  `db/schema.sql`), accessed through `db/hypotheses.go` — `AddHypothesis`,
+  `ResolveHypothesis`, `FalsifiedHypotheses`, `ListHypotheses`,
+  `CountEvidenceForIntent`, `FirstFindingRef`.
+- **Write-back seam:** `server/hypothesis.go` → `resolveHypothesis`, called from the
+  terminal block of `Engine.runIntent` (`server/engine.go`). It runs for every terminal
+  reason, including worker errors, so a hypothesis is never left dangling.
+- **Planner seam:** `falsifiedHypothesesBlock` in `agent/planner.go` is appended to
+  `Plan()`'s prompt; `predicted` is a field on `intentItem` and on the `add_intent`
+  schema in `agent/tools.go`.
+- **Schema deviation (documented):** the migration declares `task_id`/`intent_id` as
+  `BIGINT` rather than `uuid`. `db/schema.sql` contains **zero** `uuid` columns —
+  `tasks.id` and `exploration_nodes.id` are `BIGSERIAL` — so a `uuid` FK would not
+  reference anything. The migration comment records the same deviation.
+
+### 7.2 Payload synthesis worker with response oracle
+
+A second worker *type* that does not call a model at all: it mutates a seed payload,
+sends it, scores the response against a fixed baseline, and records a finding the
+moment a blocking signature stops appearing.
+
+- **Package:** `synthesis/` — `config.go` (thresholds, `Load()`), `mutate.go`
+  (deterministic mutators, reproducible from `(seed, round)`), `oracle.go`
+  (`ScoreResponse`: status / length / reflection / timing), `worker.go` (`Run`, the
+  mutation loop), `http.go` (`HTTPSender`), `store.go` (shared context store).
+- **Dispatch seam:** `synthesisRequest(intent)` in `server/synthesis.go`, branched in
+  `Engine.runIntent` *before* `BeginLLMCall`. Everything downstream — retry policy,
+  settlement, hypothesis write-back — is shared with the LLM workers.
+- **Scope enforcement:** `HTTPSender.Send` calls `intercept.GateRenderedURL` before a
+  single byte leaves the process; a refusal returns `synthesis.ErrOutOfScope` and is
+  logged by `logScopeRefusal` (`server/aggressive.go`).
+- **Context reuse:** a winning variant is written to `synthesis.Shared()`, tagged with
+  target + param, so any other worker can reuse a payload that already proved out.
+
+### 7.3 Operator injection channel (bypasses the planner)
+
+`POST /api/operator/inject` (`server/operator.go`, registered in `server/server.go`)
+creates an intent at priority 9 — above everything the planner queued — carrying the
+operator's directive verbatim.
+
+- **Payload helpers:** `db/intent_directives.go` — `OperatorDirective`,
+  `OperatorTargetWorker`.
+- **Claim seam:** `Engine.claimNext` skips an intent whose `target_worker` names a
+  different worker, so a directed injection stays open until the addressed worker
+  claims it. Priority 9 makes it the next claim for everyone else.
+- **Prompt seam:** `renderIntentTask` (`agent/worker.go`) appends the directive after
+  the intent payload, marked as overriding the planner's text.
+- Injected intents also get a hypothesis row, so the falsification memory covers
+  operator guidance too.
+
+### 7.4 Aggressive mode and the kill switch
+
+- **Flag:** `config.AggressiveMode()` (`config/aggressive.go`) reads
+  `MGEAR_AGGRESSIVE_MODE`, then `AGGRESSIVE_MODE`, default **false**. Read per call,
+  so flipping it needs no restart.
+- **Effect:** `aggressiveBlock` (`agent/worker.go`) is appended to every intent —
+  urgency and no permission-hedging *inside the existing scope*. It never widens the
+  target list; `Engine.Run` logs `[aggressive] ... ON` per task start.
+- **Scope enforcement:** unchanged by the mode. Refusals are logged by
+  `logScopeRefusal` (`server/aggressive.go`) regardless of mode.
+- **Kill switch:** `POST /api/operator/halt` (`server/halt.go`) pauses every
+  non-terminal task (stopping workers and further claims), bumps the session version
+  through `db.BumpPasswordVersion` so every live JWT stops verifying (opt out with
+  `"revoke_sessions": false`), and writes `logs/teardown-<timestamp>.log` via
+  `writeTeardownLog` as an on-disk audit record.
+
+## 8. Where to look next
 
 - `docs/OPS.md` for startup, configuration precedence, backup and key rotation.
 - `docs/vulnerability-traffic-evidence.md` for how a finding keeps its receipts.

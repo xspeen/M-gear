@@ -11,10 +11,10 @@
 Self-hosted multi-agent offensive security. A planner explores, workers run real tools,
 and every finding stays bound to the assets and HTTP traffic that prove it.
 
-[![Release](https://img.shields.io/github/v/release/xspeen/M-GEAR?label=release&color=6b34db)](https://github.com/xspeen/M-GEAR/releases)
-[![License](https://img.shields.io/github/license/xspeen/M-GEAR?color=6b34db)](LICENSE)
-[![CI](https://github.com/xspeen/M-GEAR/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xspeen/M-GEAR/actions/workflows/ci.yml)
-[![Go](https://img.shields.io/github/go-mod/go-version/xspeen/M-GEAR?color=6b34db)](go.mod)
+[![Release](https://img.shields.io/github/v/release/xspeen/M-gear?label=release&color=6b34db)](https://github.com/xspeen/M-gear/releases)
+[![License](https://img.shields.io/github/license/xspeen/M-gear?color=6b34db)](LICENSE)
+[![CI](https://github.com/xspeen/M-gear/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xspeen/M-gear/actions/workflows/ci.yml)
+[![Go](https://img.shields.io/github/go-mod/go-version/xspeen/M-gear?color=6b34db)](go.mod)
 [![Discord](https://img.shields.io/badge/Discord-join%20the%20server-5865F2?logo=discord&logoColor=white)](https://discord.gg/VKyvMTcgXh)
 
 [Quick start](#quick-start) · [Screenshots](#screenshots) · [How it works](#how-it-works) · [Install](#installation) · [Configuration](#configuration) · [Security](SECURITY.md)
@@ -47,7 +47,7 @@ justify it, and every autonomous action passes through scope rules, approval gat
 ## Quick start
 
 ```bash
-git clone https://github.com/xspeen/M-GEAR.git
+git clone https://github.com/xspeen/M-gear.git
 cd M-GEAR
 cp .env.example .env            # set POSTGRES_PASSWORD (and optionally an LLM key)
 docker compose up -d --build    # builds from this checkout, starts PostgreSQL
@@ -320,7 +320,7 @@ worker remains confined to the intent it claimed.
 ### Option 1: one-click install script (recommended)
 
 ```bash
-git clone https://github.com/xspeen/M-GEAR.git
+git clone https://github.com/xspeen/M-gear.git
 cd M-GEAR
 ./install.sh
 ```
@@ -341,7 +341,7 @@ first-run claim), or keep loopback and use a reverse proxy or SSH tunnel.
 Build from a checkout with Docker Compose:
 
 ```bash
-git clone https://github.com/xspeen/M-GEAR.git
+git clone https://github.com/xspeen/M-gear.git
 cd M-GEAR
 cp .env.example .env            # set POSTGRES_PASSWORD, optionally ANTHROPIC_API_KEY
 docker compose up -d --build
@@ -408,8 +408,8 @@ checkout build above until the next tagged release. Once the first image is publ
 the file and `.env.example` once:
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/xspeen/M-GEAR/main/docker-compose.ghcr.yml
-curl -fsSLO https://raw.githubusercontent.com/xspeen/M-GEAR/main/.env.example
+curl -fsSLO https://raw.githubusercontent.com/xspeen/M-gear/main/docker-compose.ghcr.yml
+curl -fsSLO https://raw.githubusercontent.com/xspeen/M-gear/main/.env.example
 cp .env.example .env            # set POSTGRES_PASSWORD, optionally an LLM key
 docker compose -f docker-compose.ghcr.yml pull
 docker compose -f docker-compose.ghcr.yml up -d
@@ -433,7 +433,7 @@ Legacy SSE servers usually establish the event stream with `GET /sse` and receiv
 
 ### Option 3: prebuilt binaries (Releases)
 
-Download the zip for your platform from [Releases](https://github.com/xspeen/M-GEAR/releases). It
+Download the zip for your platform from [Releases](https://github.com/xspeen/M-gear/releases). It
 contains `m-gear`, `start.sh` (`start.bat` on Windows), `skills/` and `config.example.json`:
 
 ```bash
@@ -453,7 +453,7 @@ neither.
 
 ```bash
 sha256sum -c SHA256SUMS                           # add --ignore-missing if you downloaded only some zips
-gh attestation verify <zip> --repo xspeen/M-GEAR   # built by this repository's release workflow
+gh attestation verify <zip> --repo xspeen/M-gear   # built by this repository's release workflow
 ```
 
 ### Option 4: build the single binary from source
