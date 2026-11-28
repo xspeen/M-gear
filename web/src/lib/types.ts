@@ -527,6 +527,21 @@ export interface Finding {
   ts: string;
 }
 
+// Hypothesis is one falsifiable claim attached to an intent (hypothesis DAG,
+// 3A): what the planner believes, what success would look like, and how it
+// resolved (open | confirmed | falsified).
+export interface Hypothesis {
+  id: number;
+  task_id: number;
+  intent_id: number;
+  statement: string;
+  predicted: string;
+  status: "open" | "confirmed" | "falsified";
+  evidence_ref?: string;
+  created_at: string;
+  resolved_at?: string;
+}
+
 // FindingsPage is the server-side paginated response of the findings list.
 export interface FindingsPage {
   items: Finding[];

@@ -48,6 +48,7 @@ import type {
   FindingStats,
   FindingStatus,
   FindingsPage,
+  Hypothesis,
   FindingTraffic,
   FindingTrafficDetail,
   IntentAsset,
@@ -1517,4 +1518,31 @@ export const api = {
   // ledger, exact per call, covering per-agent bindings / pooling / interrupted spend).
   tokensByModel: (task: string) =>
     get<{ models: ModelTokenStat[] }>(`/llm/records/by-model?task=${encodeURIComponent(task)}`),
+
+  // ---- operator channel (3C / 3D) ----
+  // Inject a directive that skips the planner queue: priority 9, claimed by the
+  // next worker or by the named one (target_worker).
+  operatorInject: (body: { directive: string; target_worker?: string; priority?: string; task_id?: string }) =>
+    post<{ intent_id: number; task_id: string; priority: number; target_worker: string; directive: string }>(
+      "/operator/inject",
+      body,
+    ),
+  // Kill switch: pause every non-terminal task, optionally revoke every session
+  // (the server bumps the session version, which logs this client out too).
+  operatorHalt: (body: { reason?: string; revoke_sessions?: boolean } = {}) =>
+    post<{
+      halted: boolean;
+      reason: string;
+      tasks_halted: string[];
+      sessions_revoked: boolean;
+      password_version: number;
+      teardown_log: string;
+      failures: string[];
+      aggressive_mode: boolean;
+    }>("/operator/halt", body),
+  // The task's falsification memory: what was claimed and how each claim resolved.
+  taskHypotheses: (taskId: string) =>
+    get<{ hypotheses: Hypothesis[] }>(`/tasks/${encodeURIComponent(taskId)}/hypotheses`).then((r) =>
+      arr(r.hypotheses),
+    ),
 };

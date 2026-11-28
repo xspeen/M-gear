@@ -3,6 +3,7 @@ package server
 import (
 	"fmt"
 	"log"
+	"net/http"
 
 	"github.com/xspeen/m-gear/agent"
 	"github.com/xspeen/m-gear/db"
@@ -44,4 +45,30 @@ func (e *Engine) resolveHypothesis(t *Task, intent *db.Node, state string, wrote
 		log.Printf("[hypothesis] task %s intent %d state=%s hypothesis=%s evidence=%s",
 			t.ID, intent.ID, state, status, ref)
 	}
+}
+
+// taskHypotheses serves GET /api/tasks/{id}/hypotheses: the task's falsification
+// memory (3A), newest claim first, so the UI can show what was claimed, what
+// held and what was refuted.
+func (s *Server) taskHypotheses(w http.ResponseWriter, r *http.Request) {
+	t, ok := s.m.Task(r.PathValue("id"))
+	if !ok {
+		writeErr(w, 404, "task not found")
+		return
+	}
+	if t.Store == nil {
+		writeErr(w, 409, "task store unavailable")
+		return
+	}
+	taskID, err := parseTaskID(t.ID)
+	if err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	rows, err := t.Store.ListHypotheses(taskID)
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]any{"hypotheses": rows})
 }

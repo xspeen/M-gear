@@ -111,6 +111,13 @@ const delivery: Record<string, StatusMeta> = {
   skipped: { label: t("Skipped"), tone: "neutral" },
 };
 
+// Hypothesis claims (3A): the falsification memory's three outcomes.
+const hypothesis: Record<string, StatusMeta> = {
+  open: { label: t("Open"), tone: "slate" },
+  confirmed: { label: t("Confirmed"), tone: "green" },
+  falsified: { label: t("Falsified"), tone: "red" },
+};
+
 const maps = {
   intent,
   task,
@@ -121,6 +128,7 @@ const maps = {
   audit,
   node,
   delivery,
+  hypothesis,
 } as const;
 
 export type StatusDomain = keyof typeof maps;
