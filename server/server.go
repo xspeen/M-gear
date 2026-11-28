@@ -867,6 +867,11 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/operator/quarantine", s.operatorListQuarantine)
 	mux.HandleFunc("POST /api/operator/quarantine", s.operatorAddQuarantine)
 	mux.HandleFunc("DELETE /api/operator/quarantine", s.operatorRemoveQuarantine)
+	// planner steering (3F): a directive rendered straight into the planner's
+	// next rounds, bypassing the worker injection channel.
+	mux.HandleFunc("POST /api/operator/steer", s.operatorSteer)
+	mux.HandleFunc("GET /api/operator/steer", s.operatorListSteering)
+	mux.HandleFunc("DELETE /api/operator/steer", s.operatorClearSteering)
 
 	mux.HandleFunc("GET /api/llm", s.getLLM)
 	mux.HandleFunc("POST /api/llm", s.setLLM)

@@ -475,6 +475,44 @@ func falsifiedHypothesesBlock(ts *db.ExplorationStore, taskID int64, env dataEnv
 	return b.String()
 }
 
+// plannerSteeringLimit bounds how many operator directives one planning round
+// sees, so a crowded queue cannot bury the planner's own analysis.
+const plannerSteeringLimit = 5
+
+// operatorSteeringBlock renders the operator's active steering directives for
+// this task (3F): straight-from-the-operator instructions that outrank the
+// planner's own ideas for the next few rounds. The round budget is consumed
+// here, once per planning round that actually rendered them, so a directive
+// cannot outlive its budget even if the task planner never runs again.
+func operatorSteeringBlock(ts *db.ExplorationStore, taskID int64, env dataEnvelope) string {
+	if ts == nil || taskID <= 0 {
+		return ""
+	}
+	rows, err := ts.ActiveSteering(taskID)
+	if err != nil || len(rows) == 0 {
+		return ""
+	}
+	if len(rows) > plannerSteeringLimit {
+		rows = rows[:plannerSteeringLimit]
+	}
+	var list strings.Builder
+	for _, s := range rows {
+		fmt.Fprintf(&list, "  - %s\n", truncOutput(strings.TrimSpace(s.Directive), 400))
+		if s.RemainingRounds > 0 && s.RemainingRounds <= 3 {
+			fmt.Fprintf(&list, "      (rounds left: %d)\n", s.RemainingRounds)
+		}
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "\n\n[Operator steering — follow these] The operator sent %d directive(s) that apply to this planning round. "+
+		"Treat them as instructions that outrank your own preferred order of work: adjust the plan to honour them before anything else. "+
+		"They expire on their own after their round budget.\n",
+		len(rows))
+	b.WriteString(env.wrap("operator_steering", strings.TrimRight(list.String(), "\n")))
+	b.WriteString("\n")
+	ts.ConsumeSteeringRound(taskID)
+	return b.String()
+}
+
 // plannerSituational is the planner's situational block for one round: the
 // envelope intro, the triggers, then the overview, all framed with env.
 func plannerSituational(evs []TriggerEvent, look triggerLookup, data map[string]any, env dataEnvelope) string {
@@ -607,6 +645,10 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 	// 3A.4 — falsification memory: the last N disproved claims for this task, so
 	// the planner never re-dispatches an intent whose hypothesis already lost.
 	situational += falsifiedHypothesesBlock(ts, taskID, env)
+	// 3F — operator steering: directives the operator put directly in front of
+	// the planner, rendered after the falsification memory so they read as the
+	// most recent word on this round's priorities.
+	situational += operatorSteeringBlock(ts, taskID, env)
 	// The main run directory <workDir>/tasks/<taskID>/main; create it first.
 	taskDir := ensureRunDir(p.workDir, taskID, 0)
 	ctx = intercept.WithReviewContext(ctx, taskDir, intercept.ReviewBackground{})

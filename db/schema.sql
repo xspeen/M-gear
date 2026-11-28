@@ -1641,3 +1641,17 @@ CREATE TABLE IF NOT EXISTS hypotheses (
 CREATE INDEX IF NOT EXISTS idx_hypotheses_task_status
     ON hypotheses(task_id, status, resolved_at DESC NULLS LAST);
 CREATE INDEX IF NOT EXISTS idx_hypotheses_intent ON hypotheses(intent_id);
+
+-- Operator planner steering (3F): a directive rendered into the planner's
+-- situational block for a bounded number of rounds. See
+-- db/migrations/0016_operator_steering.sql.
+CREATE TABLE IF NOT EXISTS operator_steering (
+    id                BIGSERIAL PRIMARY KEY,
+    task_id           BIGINT REFERENCES tasks(id) ON DELETE CASCADE,
+    directive         TEXT NOT NULL,
+    remaining_rounds  INT NOT NULL DEFAULT 3 CHECK (remaining_rounds > 0),
+    created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+    expires_at        TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS idx_operator_steering_task
+    ON operator_steering(task_id, id DESC);
